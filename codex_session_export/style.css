@@ -1,0 +1,14 @@
+@page{size:letter;margin:20mm;@top-left{content:"CODEX   /   SESSION RECORD";font:bold 9pt DejaVu Sans;color:#166962}@bottom-right{content:counter(page) " / " counter(pages);font:9pt DejaVu Sans}}
+body{font:11pt/1.5 DejaVu Sans;color:#19354b;overflow-wrap:anywhere}
+h1,h2,h3{break-after:avoid;font-size:15pt}
+h2{border-top:2px solid #12817a;color:#146965;padding-top:6px}
+pre{white-space:pre-wrap;background:#edf3f6;padding:10px;font:9pt DejaVu Sans Mono}
+table,.card,figure,img,tr{break-inside:avoid}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #c5d7df;padding:4px}
+img{display:block;max-width:100%;max-height:7in;margin:10px auto}
+img.inline{display:inline;vertical-align:middle;margin:0}
+.contents {break-after:page}
+.contents ul {list-style:none;padding:0}
+.contents li {break-inside:avoid;border-bottom:1px solid #dce7ec;margin:7pt 0}
+.contents a {text-decoration:none;color:#11635f}
+.contents a::after {content:leader('.') target-counter(attr(href),page);color:#19354b}

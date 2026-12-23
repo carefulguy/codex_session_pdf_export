@@ -1,0 +1,29 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y pandoc fonts-dejavu-core libpangoft2-1.0-0
+      - run: python -m pip install -r requirements.txt
+      - run: npm ci && npm install -g @mermaid-js/mermaid-cli@12.2.0
+      - run: python -m unittest discover -s tests
+      - run: codex-session-export --check
+      - name: Check rendered output
+        run: |
+          printf '{"executablePath": "%s"}' "$(which google-chrome)" > "$RUNNER_TEMP/browser.json"
+          codex-session-export examples/example.jsonl --puppeteer "$RUNNER_TEMP/browser.json" --toc -o exports/demo.pdf
+          test -s exports/demo.pdf
+          test -s exports/demo.md
+          test -s exports/demo_assets/flow-1.png
+          test -s exports/demo_assets/flow-2.png
+          test -s exports/demo_assets/math-3.svg
