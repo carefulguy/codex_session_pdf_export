@@ -30,6 +30,15 @@ If Mermaid cannot find Chrome, install the browser using the Puppeteer version b
 
 If your system already has a compatible browser, pass `--puppeteer browser.json` with its executablePath. Keep browser sandboxing enabled. Check the sample for two diagrams and an aligned equation. The dependency check tests binary availability and math loading. The sample exercises the actual browser.
 
+## Convert existing Markdown to PDF
+
+```bash
+codex-session-export notes.md
+codex-session-export report.markdown --toc -o exports/report.pdf
+```
+
+You can also run `python convert.py notes.md --toc`. Markdown input preserves the source file and skips conversation labels. The optional contents page links to document headings. The PDF defaults to the current directory, with generated chart and math assets beside it. Existing Markdown files are never rewritten in this mode. Session date filters and --progress apply only to JSONL input. As with session exports, external images are excluded.
+
 ## Export a journal
 
 ```bash
@@ -40,7 +49,7 @@ codex-session-export --all-sessions --table-of-contents -o exports/journal.pdf
 codex-session-export path/to/rollout.jsonl --progress -o exports/session.pdf
 ```
 
-Each PDF has a sibling Markdown file and an assets directory. Choose a fresh output name to keep previous versions. Without -o the output goes into the working directory.
+Each JSONL export has a sibling Markdown file and an assets directory. Choose a fresh output name to keep previous versions. Without -o the output goes into the working directory.
 
 - Search defaults to `$CODEX_HOME/sessions` or `~/.codex/sessions`. Change it with `--sessions-dir`. Latest selects the most recently modified file.
 - Date bounds are inclusive in local time. Dates alone scan all sessions. A file or --latest limits the search. A conversation crossing midnight may be split. Undated records are excluded by date filters and sort last when merging.
@@ -55,3 +64,9 @@ Use only trusted input. Logs may contain credentials, names, internal paths or p
 ## Development
 
 Run `python -m unittest discover -s tests` after installation. CI also renders a sample and checks its assets. The project is independent of OpenAI. Distributed under the [MIT license](LICENSE).
+
+## ChatGPT Markdown exports
+
+Run `codex-session-export chat.md --toc -o conversation.pdf`. The converter recognizes ChatGPT exports with quoted prompts and activity summaries. Use `--chatgpt` for exports with quoted prompts but no activity marker. Use `--no-chatgpt` to preserve ordinary Markdown quotations instead.
+
+In ChatGPT mode, top-level blockquotes are labeled as user prompts and balanced activity summaries (including nested tool logs) are omitted. If the assistant also quoted prose, review these labels. The converter separates a display equation from a diagram fence joined to its last line, flags truncated formulas and keeps the surrounding prose separate. Missing source content cannot be recovered automatically.

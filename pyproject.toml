@@ -18,4 +18,4 @@ codex-session-export = "codex_session_export.convert:main"
 packages = ["codex_session_export"]
 
 [tool.setuptools.package-data]
-codex_session_export = ["*.cjs", "*.css"]
+codex_session_export = ["*.cjs", "*.css", "*.html"]

@@ -1,5 +1,6 @@
-"""Export the human-readable conversation in a Codex JSONL rollout."""
+"""Convert a Markdown document or Codex JSONL conversation to PDF."""
 import argparse
+from .chatgpt import ACTIVITY, prepare
 from .selection import contents, local_time, options, select
 import html
 import json
@@ -87,7 +88,7 @@ def chart(text):
 def normalize(text):
     """Keep programming examples literal. Promote only standalone diagram/math blocks."""
     def paragraphs(chunk):
-        for block in re.split(r"\n[ \t]*\n", chunk.strip()):
+        for block in re.split(r"\n[ \t]*\n", chunk.strip("\n")):
             if not block:
                 continue
             graph = chart(block)
@@ -119,11 +120,49 @@ def run(command, source):
     return subprocess.run(command, input=source, text=True, capture_output=True, check=True).stdout
 
 
+def conversation_sections(turns):
+    multiple = len({turn[3] for turn in turns}) > 1
+    for number, (role, body, when, session_id) in enumerate(turns, 1):
+        heading = f"## {number} · {role.capitalize()}"
+        if when:
+            heading += f" · {when:%Y-%m-%d %H:%M %Z}"
+        if multiple:
+            heading += f" · Session {session_id}"
+        yield heading + f" {{#codex-message-{number}}}", body
+
+
+def read_markdown(args):
+    if args.today or args.from_date or args.to_date or args.progress:
+        raise ValueError("Date filters and --progress apply only to Codex sessions.")
+    source = args.session.expanduser()
+    text = source.read_text(encoding="utf-8-sig")
+    if not text.strip():
+        raise ValueError(f"Empty Markdown document: {source}")
+    mode = getattr(args, "chatgpt", None)
+    if mode is None:
+        mode = bool(ACTIVITY.search(text) and re.search(r"^> ", text, re.M))
+    return prepare(text, chat=mode)
+
+
+def render_html(markdown, include_headings=False):
+    command = ["pandoc", "-f", "markdown-raw_html-raw_tex-tex_math_dollars-implicit_figures",
+               "-t", "html5", "--no-highlight"]
+    if include_headings:
+        command.extend(["--toc", "--toc-depth=6", "--template", str(HERE / "document.html")])
+    return run(command, markdown)
+
+
 def export(args):
     from weasyprint import HTML, CSS
     from weasyprint.urls import URLFetchingError
     from weasyprint.urls import URLFetcher
-    turns, default_output = select(args, read_session)
+    document = args.session and args.session.suffix.lower() in (".md", ".markdown")
+    if document:
+        source = read_markdown(args)
+        default_output = Path(args.session.stem + ".pdf")
+        turns = []
+    else:
+        turns, default_output = select(args, read_session)
     pdf = args.output or default_output
     if pdf.suffix.lower() != ".pdf":
         raise ValueError("Output must end in .pdf")
@@ -142,20 +181,15 @@ def export(args):
         equations.append((source.strip(), display, match[0]))
         return f"CODEXMATHPLACE{len(equations)}END"
 
-    if args.table_of_contents:
+    if args.table_of_contents and not document:
         index = contents(turns)
         markdown.extend(index)
         printable.extend(index)
-    multiple = len({turn[3] for turn in turns}) > 1
-    for number, (role, body, when, session_id) in enumerate(turns, 1):
-        heading = f"## {number} · {role.capitalize()}"
-        if when:
-            heading += f" · {when:%Y-%m-%d %H:%M %Z}"
-        if multiple:
-            heading += f" · Session {session_id}"
-        heading += f" {{#codex-message-{number}}}"
-        markdown.append(heading)
-        printable.append(heading)
+    sections = [(None, source)] if document else conversation_sections(turns)
+    for heading, body in sections:
+        if heading:
+            markdown.append(heading)
+            printable.append(heading)
         for kind, value in normalize(body):
             if kind == "diagram":
                 count += 1
@@ -173,9 +207,10 @@ def export(args):
             else:
                 markdown.append(value)
                 printable.append(MATH.sub(remember_math, value) if kind == "text" else value)
-    pdf.with_suffix(".md").write_text("\n\n".join(markdown)+"\n", encoding="utf8")
-    body = run(["pandoc","-f","markdown-raw_html-raw_tex-tex_math_dollars-implicit_figures",
-                "-t","html5","--no-highlight"], "\n\n".join(printable))
+    # An input document may already be the PDF's same-stem Markdown file.
+    if not document:
+        pdf.with_suffix(".md").write_text("\n\n".join(markdown)+"\n", encoding="utf8")
+    body = render_html("\n\n".join(printable), document and args.table_of_contents)
     if equations:
         requests = [(source, display) for source, display, _ in equations]
         images = json.loads(run(["node",str(HERE/"math.cjs")],json.dumps(requests)))
@@ -196,8 +231,12 @@ def export(args):
                 raise URLFetchingError("Only generated images are allowed")
             return super().fetch(url, *args, **kwargs)
 
-    HTML(string=body, url_fetcher=LocalAssets()).write_pdf(pdf,stylesheets=[CSS(filename=HERE/"style.css")])
-    print(f"{pdf}: {len(turns)} messages, {count} charts, {len(equations)} formulas")
+    styles = [CSS(filename=HERE / "style.css")]
+    if document:
+        styles.append(CSS(string='@page { @top-left { content: none } }'))
+    HTML(string=body, url_fetcher=LocalAssets()).write_pdf(pdf, stylesheets=styles)
+    summary = "Markdown document" if document else f"{len(turns)} messages"
+    print(f"{pdf}: {summary}, {count} charts, {len(equations)} formulas")
 
 
 def check_dependencies():
@@ -224,7 +263,9 @@ def check_dependencies():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     options(parser)
-    parser.add_argument("-o","--output",type=Path,help="PDF path, also writes adjacent Markdown and assets")
+    parser.add_argument("--chatgpt", action=argparse.BooleanOptionalAction, default=None,
+                        help="Label quoted prompts and omit activity disclosures. Auto-detected for ChatGPT exports.")
+    parser.add_argument("-o","--output",type=Path,help="PDF path. Only JSONL exports also write a Markdown file.")
     parser.add_argument("--progress",action="store_true",help="Include intermediate assistant updates")
     parser.add_argument("--puppeteer",type=Path,help="Optional browser configuration for Mermaid CLI")
     parser.add_argument("--check", action="store_true", help="Check rendering dependencies and exit")

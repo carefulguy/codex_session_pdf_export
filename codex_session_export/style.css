@@ -12,3 +12,10 @@ img.inline{display:inline;vertical-align:middle;margin:0}
 .contents li {break-inside:avoid;border-bottom:1px solid #dce7ec;margin:7pt 0}
 .contents a {text-decoration:none;color:#11635f}
 .contents a::after {content:leader('.') target-counter(attr(href),page);color:#19354b}
+.user-prompt {background:#e9f4f3;border-left:4px solid #107369;padding:9pt 13pt;margin:15pt 0 10pt;break-inside:avoid}
+.user-prompt p {margin:4pt 0}
+.user-prompt p:first-child {font-size:9pt;letter-spacing:1pt;color:#08675e;text-transform:uppercase}
+pre {font-size:8pt;line-height:1.3}
+.contents h1 {break-after:auto}
+pre.text, pre.plaintext {break-inside:avoid}
+.contents li {break-inside:auto} .contents li > a {break-inside:avoid}

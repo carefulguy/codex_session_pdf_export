@@ -13,7 +13,7 @@ def local_time(timestamp):
 
 def options(parser):
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("session", nargs="?", type=Path, help="One JSONL file")
+    source.add_argument("session", nargs="?", type=Path, help="One Codex JSONL or Markdown (.md, .markdown) file")
     source.add_argument("--latest", action="store_true", help="Most recently modified session")
     source.add_argument("--all-sessions", action="store_true", help="Merge sessions in timestamp order")
     parser.add_argument("--sessions-dir", type=Path,
@@ -24,7 +24,7 @@ def options(parser):
         parser.add_argument(f"--{bound}-date", type=date.fromisoformat, metavar="YYYY-MM-DD",
                             help=f"Include messages {bound} this local date, inclusive")
     parser.add_argument("--table-of-contents", "--toc", action="store_true",
-                        help="Add a linked list of prompts and PDF page numbers")
+                        help="Add a linked list of prompts or Markdown headings and PDF page numbers")
 
 
 def select(args, reader):
